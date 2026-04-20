@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trend Takip Paneli</title>
+  <style>
+    :root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--primary:#111827;--soft:#f1f5f9;--ok:#166534;--warn:#92400e;--bad:#991b1b}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .container{max-width:1320px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+    .hero{padding:28px;margin-bottom:18px}.grid{display:grid;gap:16px}.grid-2{grid-template-columns:1.2fr .8fr}.grid-3{grid-template-columns:repeat(3,1fr)}.grid-results{grid-template-columns:repeat(2,1fr)}
+    @media (max-width:980px){.grid-2,.grid-3,.grid-results{grid-template-columns:1fr}}
+    h1{margin:0 0 8px;font-size:34px}p{margin:0;color:var(--muted);line-height:1.6}a{color:#2563eb}
+    .row{display:flex;gap:12px;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:8px;flex:1;min-width:180px}label{font-size:14px;font-weight:600}
+    select,button{border-radius:14px;padding:12px 14px;font:inherit}select{border:1px solid var(--border);background:#fff}button{border:none;cursor:pointer}.btn{background:var(--primary);color:#fff}.btn-outline{background:#fff;border:1px solid var(--border)}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.tab{padding:12px 16px;border:1px solid var(--border);background:#fff;border-radius:14px;cursor:pointer}.tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:var(--soft);font-size:12px;margin:0 6px 6px 0}.badge.ok{background:#dcfce7;color:var(--ok)}.badge.warn{background:#fef3c7;color:var(--warn)}.badge.bad{background:#fee2e2;color:var(--bad)}
+    .section-title{font-size:20px;font-weight:700;margin-bottom:12px}.source-card,.result{border:1px solid var(--border);border-radius:18px;padding:16px;background:#fff}.small{font-size:14px}.spacer{height:8px}.hidden{display:none}
+    .table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:10px;border-bottom:1px solid var(--border);font-size:14px;vertical-align:top}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card hero">
+      <div class="badge">Vercel'e hazır</div>
+      <div class="badge">Anlık veri toplama</div>
+      <h1>Trend Takip Paneli</h1>
+      <p>“Verileri Topla” dediğinde arka API Google Trends ve mümkün olan diğer kaynaklardan anlık veri toplamayı dener. Çekilemeyen kaynaklarda açıkça <strong>ek entegrasyon gerekli</strong> görünür.</p>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="section-title">Nasıl çalışır?</div>
+        <table class="table">
+          <tr><th>Adım</th><th>Açıklama</th></tr>
+          <tr><td>1</td><td>Veri türü ve kategori ağacından düğümü seç.</td></tr>
+          <tr><td>2</td><td>Verileri Topla butonuna bas.</td></tr>
+          <tr><td>3</td><td>/api/collect uç noktası Google Trends, Amazon ve Yandex bağlayıcılarını çalıştırır.</td></tr>
+          <tr><td>4</td><td>Toplanan ürün/trend kayıtları tek listede görünür.</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="section-title">Kaynak mantığı</div>
+        <p class="small">Google Trends bağlayıcısı projede hazırdır. Amazon bağlayıcısı sunucu tarafında public sayfayı okumayı dener. Yandex için oturum/captcha gerekirse kaynak kartında “ek entegrasyon gerekli” görünür.</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-type="ecommerce">Çok Satan</button>
+      <button class="tab" data-type="search">Arama Trendleri</button>
+      <button class="tab" data-type="hashtags">Hashtag Trendleri</button>
+    </div>
+
+    <div class="card">
+      <div class="section-title" id="panelTitle">Çok Satan Ürünler</div>
+      <div class="row">
+        <div class="field"><label>Ana Kategori</label><select id="mainCategory"></select></div>
+        <div class="field"><label>Kategori</label><select id="category"></select></div>
+        <div class="field"><label>Alt Kategori</label><select id="subCategory"></select></div>
+      </div>
+      <div class="spacer"></div>
+      <div class="row">
+        <button class="btn" id="collectBtn">Verileri Topla</button>
+        <button class="btn-outline" id="clearBtn">Temizle</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="small" id="selectionText"></div>
+    </div>
+
+    <div class="grid grid-3" id="sourceGrid" style="margin-top:16px"></div>
+    <div class="grid grid-results" id="results" style="margin-top:16px"></div>
+  </div>
+
+<script>
+const TAXONOMY = [{"mainCategory": "Moda", "category": "Erkek", "subCategory": "Giyim"}, {"mainCategory": "Moda", "category": "Erkek", "subCategory": "Ayakkabı"}, {"mainCategory": "Moda", "category": "Erkek", "subCategory": "Aksesuar"}, {"mainCategory": "Moda", "category": "Kadın", "subCategory": "Giyim"}, {"mainCategory": "Moda", "category": "Kadın", "subCategory": "Ayakkabı"}, {"mainCategory": "Moda", "category": "Kadın", "subCategory": "Çanta"}, {"mainCategory": "Moda", "category": "Kadın", "subCategory": "Aksesuar"}, {"mainCategory": "Moda", "category": "Çocuk", "subCategory": "Giyim"}, {"mainCategory": "Moda", "category": "Çocuk", "subCategory": "Ayakkabı"}, {"mainCategory": "Moda", "category": "Saat", "subCategory": ""}, {"mainCategory": "Elektronik", "category": "Bilgisayar", "subCategory": ""}, {"mainCategory": "Elektronik", "category": "Telefon", "subCategory": ""}, {"mainCategory": "Elektronik", "category": "TV & Ses", "subCategory": ""}, {"mainCategory": "Elektronik", "category": "Oyun", "subCategory": ""}, {"mainCategory": "Ev & Yaşam", "category": "Mobilya", "subCategory": ""}, {"mainCategory": "Ev & Yaşam", "category": "Mutfak", "subCategory": ""}, {"mainCategory": "Ev & Yaşam", "category": "Dekorasyon", "subCategory": ""}, {"mainCategory": "Kozmetik & Kişisel Bakım", "category": "Makyaj", "subCategory": ""}, {"mainCategory": "Kozmetik & Kişisel Bakım", "category": "Cilt Bakımı", "subCategory": ""}, {"mainCategory": "Spor & Outdoor", "category": "Fitness", "subCategory": ""}, {"mainCategory": "Spor & Outdoor", "category": "Outdoor", "subCategory": ""}, {"mainCategory": "Otomotiv", "category": "Araç Aksesuarları", "subCategory": ""}, {"mainCategory": "Otomotiv", "category": "Araç", "subCategory": ""}, {"mainCategory": "Otomotiv", "category": "Akaryakıt", "subCategory": ""}, {"mainCategory": "Kitap & Kırtasiye", "category": "Kitap", "subCategory": ""}, {"mainCategory": "Oyuncak & Hobi", "category": "Oyuncak", "subCategory": ""}, {"mainCategory": "Oyuncak & Hobi", "category": "Hobi", "subCategory": ""}, {"mainCategory": "Gıda & İçecek", "category": "Gıda", "subCategory": ""}, {"mainCategory": "Gıda & İçecek", "category": "İçecek", "subCategory": ""}, {"mainCategory": "Turizm", "category": "Konaklama", "subCategory": ""}, {"mainCategory": "Turizm", "category": "Ulaşım", "subCategory": ""}, {"mainCategory": "Kültür & Sanat", "category": "Etkinlik", "subCategory": ""}, {"mainCategory": "Kargo", "category": "", "subCategory": ""}, {"mainCategory": "Dijital Platform", "category": "", "subCategory": ""}, {"mainCategory": "Diğer", "category": "Otomotiv-Hizmet", "subCategory": ""}, {"mainCategory": "Diğer", "category": "Otomotiv-Araç kiralama", "subCategory": ""}];
+const TITLES = { ecommerce: "Çok Satan Ürünler", search: "Arama Trendleri", hashtags: "Hashtag Trendleri" };
+let currentType = "ecommerce";
+
+function unique(arr){return [...new Set(arr)]}
+function fillSelect(el, values){const vals=values.length?values:[""]; el.innerHTML=vals.map(v=>`<option value="${String(v).replace(/"/g,'&quot;')}">${v || "-"}</option>`).join("")}
+function getMain(){return unique(TAXONOMY.map(x=>x.mainCategory))}
+function getCat(main){return unique(TAXONOMY.filter(x=>x.mainCategory===main).map(x=>x.category))}
+function getSub(main,cat){return unique(TAXONOMY.filter(x=>x.mainCategory===main && x.category===cat).map(x=>x.subCategory))}
+function keyOf(x){return [x.mainCategory||"",x.category||"",x.subCategory||""].filter(Boolean).join(" > ") || "-"}
+
+function syncMain(){
+  fillSelect(document.getElementById('mainCategory'), getMain());
+  syncCategory();
+}
+function syncCategory(){
+  fillSelect(document.getElementById('category'), getCat(document.getElementById('mainCategory').value));
+  syncSub();
+}
+function syncSub(){
+  fillSelect(document.getElementById('subCategory'), getSub(document.getElementById('mainCategory').value, document.getElementById('category').value));
+  updateSelectionText();
+}
+function updateSelectionText(){
+  const node = getNode();
+  document.getElementById('selectionText').textContent = 'Seçili düğüm: ' + keyOf(node);
+}
+function getNode(){
+  return {
+    mainCategory: document.getElementById('mainCategory').value,
+    category: document.getElementById('category').value,
+    subCategory: document.getElementById('subCategory').value
+  };
+}
+
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    currentType = btn.dataset.type;
+    document.getElementById('panelTitle').textContent = TITLES[currentType];
+    renderSourceCards([]);
+    renderResults([]);
+  });
+});
+
+document.getElementById('mainCategory').addEventListener('change', syncCategory);
+document.getElementById('category').addEventListener('change', syncSub);
+document.getElementById('subCategory').addEventListener('change', updateSelectionText);
+
+function statusClass(status){
+  if(status === 'başarılı' || status === 'hazır') return 'ok';
+  if(status === 'hata') return 'bad';
+  return 'warn';
+}
+function renderSourceCards(statuses){
+  const defaults = {
+    ecommerce: ['Amazon','Trendyol','Hepsiburada'],
+    search: ['Google Trends','Yandex'],
+    hashtags: ['Instagram','Facebook','TikTok']
+  };
+  const by = Object.fromEntries(statuses.map(x=>[x.source,x]));
+  document.getElementById('sourceGrid').innerHTML = defaults[currentType].map(source=>{
+    const s = by[source] || {source,status:'bekleniyor',message:'Henüz çalıştırılmadı.',count:0};
+    return `<div class="source-card">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <strong>${source}</strong>
+        <span class="badge ${statusClass(s.status)}">${s.status}</span>
+      </div>
+      <p class="small" style="margin-top:8px">${s.message}</p>
+      <div class="small" style="margin-top:10px">Kayıt: ${s.count || 0}</div>
+    </div>`;
+  }).join('');
+}
+function renderResults(items){
+  const results = document.getElementById('results');
+  if(!items.length){
+    results.innerHTML = '<div class="card"><p>Henüz sonuç yok.</p></div>';
+    return;
+  }
+  results.innerHTML = items.sort((a,b)=>Number(b.score||0)-Number(a.score||0)).map((item,idx)=>`
+    <div class="result">
+      <div class="badge">#${idx+1}</div>
+      <div class="badge">${item.source}</div>
+      <div class="badge">${TITLES[item.type] || item.type}</div>
+      <div class="badge">Skor: ${item.score ?? 0}</div>
+      <h3 style="margin:12px 0 6px">${item.name || '-'}</h3>
+      <p class="small"><strong>Marka:</strong> ${item.brand || '-'}</p>
+      <p class="small"><strong>Kategori:</strong> ${keyOf(item)}</p>
+      <p class="small"><strong>Güncelleme:</strong> ${item.updatedAt ? new Date(item.updatedAt).toLocaleString('tr-TR') : '-'}</p>
+      ${item.link ? `<p style="margin-top:10px"><a href="${item.link}" target="_blank" rel="noreferrer">Bağlantıyı aç</a></p>` : ''}
+    </div>
+  `).join('');
+}
+
+document.getElementById('collectBtn').addEventListener('click', async ()=>{
+  const node = getNode();
+  renderSourceCards([{source:'Yükleniyor',status:'bekleniyor',message:'Kaynaklar çalıştırılıyor...',count:0}]);
+  renderResults([]);
+  try{
+    const url = new URL('/api/collect', window.location.origin);
+    url.searchParams.set('type', currentType);
+    url.searchParams.set('mainCategory', node.mainCategory || '');
+    url.searchParams.set('category', node.category || '');
+    url.searchParams.set('subCategory', node.subCategory || '');
+    const res = await fetch(url.toString());
+    const payload = await res.json();
+    renderSourceCards(payload.sources || []);
+    renderResults(payload.items || []);
+  }catch(err){
+    renderSourceCards([{source:'Sistem',status:'hata',message:'Sunucuya ulaşılamadı.',count:0}]);
+  }
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  renderSourceCards([]);
+  renderResults([]);
+});
+
+syncMain();
+renderSourceCards([]);
+renderResults([]);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "trend-panel-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kategori bazlı trend takip paneli",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
